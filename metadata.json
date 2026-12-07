@@ -1,0 +1,6 @@
+{
+  "name": "FolioPress",
+  "description": "Interactive PDF reader with 3D page-flip animation, text highlighting, threaded comments, AI summaries, key-point Q&A, and annotated PDF export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
