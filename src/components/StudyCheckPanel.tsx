@@ -8,7 +8,8 @@ import {
   Lightbulb,
   RefreshCw,
 } from 'lucide-react';
-import type { PageTextData, StudyQuestion } from '../types/reader';
+import type { PageTextData, PromptConfig, StudyQuestion } from '../types/reader';
+import { resolvePromptInstruction } from './PromptConfigBar';
 
 interface StudyCheckPanelProps {
   title: string;
@@ -17,6 +18,7 @@ interface StudyCheckPanelProps {
   questions: StudyQuestion[];
   scratchpad: string;
   capturingQuestionId: string | null;
+  promptConfig: PromptConfig;
   isOnline: boolean;
   onQuestionsChange: (questions: StudyQuestion[]) => void;
   onScratchpadChange: (text: string) => void;
@@ -31,6 +33,7 @@ export const StudyCheckPanel: React.FC<StudyCheckPanelProps> = ({
   questions,
   scratchpad,
   capturingQuestionId,
+  promptConfig,
   isOnline,
   onQuestionsChange,
   onScratchpadChange,
@@ -58,6 +61,7 @@ export const StudyCheckPanel: React.FC<StudyCheckPanelProps> = ({
           title,
           pages: pageTexts.map((p) => ({ pageNumber: p.pageNumber, text: p.text })),
           focusPages: scope === 'spread' ? currentSpreadPages : undefined,
+          promptInstruction: resolvePromptInstruction(promptConfig),
         }),
       });
       const data = await res.json();
@@ -102,6 +106,7 @@ export const StudyCheckPanel: React.FC<StudyCheckPanelProps> = ({
           userJotDown: q.userJotDown,
           highlightedAnswerText: q.highlightedAnswerText,
           pages: pageTexts.map((p) => ({ pageNumber: p.pageNumber, text: p.text })),
+          promptInstruction: resolvePromptInstruction(promptConfig),
         }),
       });
       const data = await res.json();

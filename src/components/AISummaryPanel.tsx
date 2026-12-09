@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
-import { BookOpen, RefreshCw, AlertCircle, ArrowUpRight } from 'lucide-react';
-import type { AISummaryResult, PageTextData } from '../types/reader';
+import { BookOpen, RefreshCw, AlertCircle, ArrowUpRight, GraduationCap } from 'lucide-react';
+import type { AISummaryResult, PageTextData, PromptConfig } from '../types/reader';
+import { PromptConfigBar, resolvePromptInstruction } from './PromptConfigBar';
 
 interface AISummaryPanelProps {
   title: string;
   pageTexts: PageTextData[];
   currentSpreadPages: number[];
   summary?: AISummaryResult;
+  promptConfig: PromptConfig;
   isOnline: boolean;
+  onPromptConfigChange: (next: PromptConfig) => void;
   onSummaryGenerated: (summary: AISummaryResult) => void;
   onJumpToPage: (page: number) => void;
 }
@@ -17,17 +20,20 @@ export const AISummaryPanel: React.FC<AISummaryPanelProps> = ({
   pageTexts,
   currentSpreadPages,
   summary,
+  promptConfig,
   isOnline,
+  onPromptConfigChange,
   onSummaryGenerated,
   onJumpToPage,
 }) => {
   const [scope, setScope] = useState<'document' | 'spread'>('document');
+  const [subView, setSubView] = useState<'summary' | 'guide'>('summary');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const generateSummary = async (targetScope: 'document' | 'spread') => {
     if (!isOnline) {
-      setError('You are offline. Connect to the internet to generate a new AI summary.');
+      setError('You are offline. Connect to the internet to generate a summary & study guide.');
       return;
     }
     setLoading(true);
@@ -41,11 +47,12 @@ export const AISummaryPanel: React.FC<AISummaryPanelProps> = ({
           pages: pageTexts.map((p) => ({ pageNumber: p.pageNumber, text: p.text })),
           scope: targetScope,
           currentPages: currentSpreadPages,
+          promptInstruction: resolvePromptInstruction(promptConfig),
         }),
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to generate AI summary.');
+        throw new Error(data.error || 'Failed to generate AI summary & study guide.');
       }
       onSummaryGenerated({
         ...data,
@@ -61,46 +68,80 @@ export const AISummaryPanel: React.FC<AISummaryPanelProps> = ({
 
   return (
     <div className="flex flex-col h-full">
-      {/* Scope Selector & Generate Trigger */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-200 dark:border-stone-800">
-        <div className="flex items-center gap-1 rounded-lg bg-stone-200/70 p-0.5 dark:bg-stone-800">
+      {/* Scope Selector, Prompt Config & Generate Trigger */}
+      <div className="space-y-2.5 pb-3 border-b border-stone-200 dark:border-stone-800">
+        <PromptConfigBar config={promptConfig} onChange={onPromptConfigChange} />
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1 rounded-lg bg-stone-200/70 p-0.5 dark:bg-stone-800">
+            <button
+              type="button"
+              onClick={() => setScope('document')}
+              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                scope === 'document'
+                  ? 'bg-[#FBF9F5] text-stone-900 shadow-sm dark:bg-stone-700 dark:text-stone-100'
+                  : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-200'
+              }`}
+            >
+              Full Book
+            </button>
+            <button
+              type="button"
+              onClick={() => setScope('spread')}
+              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                scope === 'spread'
+                  ? 'bg-[#FBF9F5] text-stone-900 shadow-sm dark:bg-stone-700 dark:text-stone-100'
+                  : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-200'
+              }`}
+            >
+              Open {currentSpreadPages.length > 1 ? 'Spread' : 'Page'}
+            </button>
+          </div>
+
           <button
             type="button"
-            onClick={() => setScope('document')}
-            className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-              scope === 'document'
-                ? 'bg-[#FBF9F5] text-stone-900 shadow-sm dark:bg-stone-700 dark:text-stone-100'
-                : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-200'
-            }`}
+            disabled={loading || pageTexts.length === 0}
+            onClick={() => generateSummary(scope)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-stone-800 disabled:opacity-50 dark:bg-amber-700 dark:hover:bg-amber-600 whitespace-nowrap shrink-0 transition-colors"
           >
-            Full PDF
-          </button>
-          <button
-            type="button"
-            onClick={() => setScope('spread')}
-            className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-              scope === 'spread'
-                ? 'bg-[#FBF9F5] text-stone-900 shadow-sm dark:bg-stone-700 dark:text-stone-100'
-                : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-200'
-            }`}
-          >
-            Current {currentSpreadPages.length > 1 ? 'Spread' : 'Page'}
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            {loading ? 'Building...' : summary ? 'Regenerate' : 'Generate'}
           </button>
         </div>
 
-        <button
-          type="button"
-          disabled={loading || pageTexts.length === 0}
-          onClick={() => generateSummary(scope)}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-stone-800 disabled:opacity-50 dark:bg-amber-700 dark:hover:bg-amber-600 whitespace-nowrap shrink-0 transition-colors"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          {loading ? 'Summarizing...' : summary ? 'Regenerate' : 'Summarize'}
-        </button>
+        {/* Toggle between Summary and Study Guide when generated */}
+        {summary && (
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-stone-200/60 p-0.5 dark:bg-stone-800/80">
+            <button
+              type="button"
+              onClick={() => setSubView('summary')}
+              className={`flex items-center justify-center gap-1.5 rounded-md py-1 text-xs font-medium transition-colors ${
+                subView === 'summary'
+                  ? 'bg-[#FBF9F5] text-stone-900 shadow-xs dark:bg-stone-700 dark:text-stone-100'
+                  : 'text-stone-600 dark:text-stone-400'
+              }`}
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              Summary
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubView('guide')}
+              className={`flex items-center justify-center gap-1.5 rounded-md py-1 text-xs font-medium transition-colors ${
+                subView === 'guide'
+                  ? 'bg-[#FBF9F5] text-stone-900 shadow-xs dark:bg-stone-700 dark:text-stone-100'
+                  : 'text-stone-600 dark:text-stone-400'
+              }`}
+            >
+              <GraduationCap className="h-3.5 w-3.5" />
+              Study Guide
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Content Area */}
-      <div className="flex-1 overflow-y-auto studio-scroll pt-4 space-y-5">
+      <div className="flex-1 overflow-y-auto studio-scroll pt-4 space-y-5 pb-4">
         {error && (
           <div className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50/70 p-3 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
@@ -118,30 +159,30 @@ export const AISummaryPanel: React.FC<AISummaryPanelProps> = ({
         )}
 
         {!summary && !loading ? (
-          <div className="py-10 px-2 text-center">
-            <BookOpen className="mx-auto h-7 w-7 text-stone-400 dark:text-stone-500" />
+          <div className="py-8 px-2 text-center">
+            <GraduationCap className="mx-auto h-7 w-7 text-stone-400 dark:text-stone-500" />
             <p className="mt-3 text-sm font-medium text-stone-700 dark:text-stone-300">
-              Generate an AI-driven summary
+              Generate Summary & Study Guide
             </p>
             <p className="mt-1.5 text-xs leading-relaxed text-stone-500 dark:text-stone-400">
-              Synthesize the entire document or just the pages open on your desk into key points
-              with clickable page citations.
+              Get a clear executive summary plus a structured study guide with key concepts,
+              learning objectives, and a page-by-page roadmap tailored to your chosen AI style.
             </p>
             <button
               type="button"
               onClick={() => generateSummary(scope)}
               className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-4 py-2 text-xs font-medium text-white hover:bg-stone-800 dark:bg-amber-700 dark:hover:bg-amber-600"
             >
-              Generate {scope === 'document' ? 'Document' : 'Spread'} Summary
+              Build Summary & Study Guide
             </button>
           </div>
         ) : null}
 
-        {summary && (
+        {summary && subView === 'summary' && (
           <>
             <div>
               <p className="text-xs text-stone-500 dark:text-stone-400">
-                {summary.scope === 'document' ? 'Full Document Synthesis' : 'Spread Synthesis'}
+                {summary.scope === 'document' ? 'Full Book Summary' : 'Spread Summary'}
                 <span aria-hidden="true"> · </span>
                 <span className="font-mono">
                   {new Date(summary.generatedAt).toLocaleTimeString([], {
@@ -189,7 +230,7 @@ export const AISummaryPanel: React.FC<AISummaryPanelProps> = ({
             )}
 
             {summary.pageDigests.length > 0 && (
-              <div className="pt-4 border-t border-stone-200 dark:border-stone-800 pb-4">
+              <div className="pt-4 border-t border-stone-200 dark:border-stone-800">
                 <h4 className="text-xs font-semibold text-stone-800 dark:text-stone-200 mb-3">
                   Page-by-Page Breakdown
                 </h4>
@@ -210,6 +251,94 @@ export const AISummaryPanel: React.FC<AISummaryPanelProps> = ({
                     </div>
                   ))}
                 </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {summary && subView === 'guide' && (
+          <>
+            {!summary.studyGuide ? (
+              <div className="py-8 text-center">
+                <p className="text-xs text-stone-500 dark:text-stone-400">
+                  Click <strong>Regenerate</strong> above to build a structured study guide for
+                  this document.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-5">
+                {/* Learning Objectives */}
+                <div>
+                  <h4 className="text-xs font-semibold text-stone-900 dark:text-stone-100 mb-2">
+                    What You Will Master
+                  </h4>
+                  <ul className="space-y-2 list-disc list-inside text-xs leading-relaxed text-stone-700 dark:text-stone-300">
+                    {summary.studyGuide.learningObjectives.map((obj, idx) => (
+                      <li key={idx}>{obj}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* Study Roadmap */}
+                <div className="pt-4 border-t border-stone-200 dark:border-stone-800">
+                  <h4 className="text-xs font-semibold text-stone-900 dark:text-stone-100 mb-2.5">
+                    Study Roadmap
+                  </h4>
+                  <div className="space-y-3">
+                    {summary.studyGuide.studyRoadmap.map((step, idx) => (
+                      <div key={idx} className="text-xs leading-relaxed">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-stone-800 dark:text-stone-200">
+                            0{idx + 1}. {step.stepTitle}
+                          </span>
+                          <span className="font-mono text-[11px] text-amber-700 dark:text-amber-400 shrink-0">
+                            {step.pages}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-stone-600 dark:text-stone-400">{step.focus}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Key Concepts & Definitions */}
+                <div className="pt-4 border-t border-stone-200 dark:border-stone-800">
+                  <h4 className="text-xs font-semibold text-stone-900 dark:text-stone-100 mb-2.5">
+                    Key Concepts & Glossary
+                  </h4>
+                  <dl className="divide-y divide-stone-200/70 dark:divide-stone-800">
+                    {summary.studyGuide.keyConcepts.map((kc, idx) => (
+                      <div key={idx} className="py-2.5 first:pt-0 last:pb-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <dt className="text-xs font-semibold text-stone-900 dark:text-stone-100">
+                            {kc.term}
+                          </dt>
+                          <button
+                            type="button"
+                            onClick={() => onJumpToPage(kc.page)}
+                            className="inline-flex items-center gap-0.5 font-mono text-[11px] text-amber-700 hover:underline dark:text-amber-400 shrink-0"
+                          >
+                            p.{kc.page}
+                            <ArrowUpRight className="h-3 w-3" />
+                          </button>
+                        </div>
+                        <dd className="mt-1 text-xs leading-relaxed text-stone-600 dark:text-stone-300">
+                          {kc.definition}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+
+                {/* Memory & Recall Tip */}
+                {summary.studyGuide.memoryTip && (
+                  <div className="rounded-lg border border-stone-200 bg-stone-100/80 p-3 text-xs leading-relaxed text-stone-700 dark:border-stone-800 dark:bg-stone-800/60 dark:text-stone-300">
+                    <span className="font-semibold text-stone-900 dark:text-stone-100">
+                      Recall Tip:{' '}
+                    </span>
+                    {summary.studyGuide.memoryTip}
+                  </div>
+                )}
               </div>
             )}
           </>

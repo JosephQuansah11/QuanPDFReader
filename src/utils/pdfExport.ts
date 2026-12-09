@@ -256,6 +256,34 @@ export async function exportAnnotatedPdf(params: {
           y -= 3;
         }
       }
+
+      if (summary.studyGuide) {
+        y -= 8;
+        ensureSpace(32);
+        appendixPage.drawText('STUDY GUIDE & KEY CONCEPTS', {
+          x: margin,
+          y,
+          size: 9.5,
+          font: sansBold,
+          color: rgb(0.32, 0.29, 0.27),
+        });
+        y -= 15;
+        for (const kc of summary.studyGuide.keyConcepts) {
+          const cLines = wrapLines(`${kc.term} (p.${kc.page}): ${kc.definition}`, 82);
+          for (const l of cLines) {
+            ensureSpace(14);
+            appendixPage.drawText(l, {
+              x: margin + 6,
+              y,
+              size: 10,
+              font: serif,
+              color: rgb(0.2, 0.18, 0.17),
+            });
+            y -= 13;
+          }
+          y -= 3;
+        }
+      }
       y -= 14;
     }
 
@@ -416,6 +444,24 @@ export function exportAnnotationsMarkdown(params: {
       lines.push(`### Key Takeaways`, ``);
       for (const kp of summary.keyPoints) {
         lines.push(`- **Page ${kp.page} (${kp.theme}):** ${kp.point}`);
+      }
+      lines.push(``);
+    }
+    if (summary.studyGuide) {
+      lines.push(`## Study Guide`, ``, `### Learning Objectives`, ``);
+      for (const obj of summary.studyGuide.learningObjectives) {
+        lines.push(`- ${obj}`);
+      }
+      lines.push(``, `### Key Concepts & Glossary`, ``);
+      for (const kc of summary.studyGuide.keyConcepts) {
+        lines.push(`- **${kc.term}** (Page ${kc.page}): ${kc.definition}`);
+      }
+      lines.push(``, `### Study Roadmap`, ``);
+      summary.studyGuide.studyRoadmap.forEach((step, idx) => {
+        lines.push(`${idx + 1}. **${step.stepTitle}** (${step.pages}) — ${step.focus}`);
+      });
+      if (summary.studyGuide.memoryTip) {
+        lines.push(``, `**Recall Tip:** ${summary.studyGuide.memoryTip}`);
       }
       lines.push(``);
     }

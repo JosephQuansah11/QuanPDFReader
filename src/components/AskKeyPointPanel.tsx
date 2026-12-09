@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Send, AlertCircle, ArrowUpRight, X, Compass } from 'lucide-react';
-import type { AIAskEntry, PageTextData } from '../types/reader';
+import type { AIAskEntry, PageTextData, PromptConfig } from '../types/reader';
+import { PromptConfigBar, resolvePromptInstruction } from './PromptConfigBar';
 
 interface AskKeyPointPanelProps {
   title: string;
@@ -8,16 +9,19 @@ interface AskKeyPointPanelProps {
   activePage: number;
   prefillContext?: { text: string; page: number } | null;
   history: AIAskEntry[];
+  promptConfig: PromptConfig;
   isOnline: boolean;
+  onPromptConfigChange: (next: PromptConfig) => void;
   onClearPrefill: () => void;
   onAskSuccess: (entry: AIAskEntry) => void;
   onJumpToPage: (page: number) => void;
 }
 
 const SUGGESTED_PROMPTS = [
+  'Explain the core argument of this page in simple terms.',
   'What is the single most important key point in this document?',
-  'Extract the core evidence or finding on the current page.',
-  'What practical recommendation does the author emphasize?',
+  'Give a real-world example of the concept on the current page.',
+  'Break down any complex terms or claims so I understand them fully.',
 ];
 
 export const AskKeyPointPanel: React.FC<AskKeyPointPanelProps> = ({
@@ -26,7 +30,9 @@ export const AskKeyPointPanel: React.FC<AskKeyPointPanelProps> = ({
   activePage,
   prefillContext,
   history,
+  promptConfig,
   isOnline,
+  onPromptConfigChange,
   onClearPrefill,
   onAskSuccess,
   onJumpToPage,
@@ -37,7 +43,7 @@ export const AskKeyPointPanel: React.FC<AskKeyPointPanelProps> = ({
 
   useEffect(() => {
     if (prefillContext) {
-      setQuestion('Extract the key point and context behind this highlighted passage.');
+      setQuestion('Help me understand the key point and meaning of this highlighted passage.');
     }
   }, [prefillContext]);
 
@@ -61,6 +67,7 @@ export const AskKeyPointPanel: React.FC<AskKeyPointPanelProps> = ({
           selectedText: prefillContext?.text,
           activePage: prefillContext?.page ?? activePage,
           pages: pageTexts.map((p) => ({ pageNumber: p.pageNumber, text: p.text })),
+          promptInstruction: resolvePromptInstruction(promptConfig),
         }),
       });
       const data = await res.json();
@@ -90,8 +97,10 @@ export const AskKeyPointPanel: React.FC<AskKeyPointPanelProps> = ({
 
   return (
     <div className="flex flex-col h-full">
-      {/* Input Box */}
+      {/* Prompt Config & Input Box */}
       <div className="pb-3 border-b border-stone-200 dark:border-stone-800 space-y-2.5">
+        <PromptConfigBar config={promptConfig} onChange={onPromptConfigChange} />
+
         {prefillContext && (
           <div className="flex items-start justify-between gap-2 rounded-lg bg-amber-50/70 px-3 py-2 text-xs text-stone-700 dark:bg-amber-950/30 dark:text-stone-300">
             <div className="min-w-0">
@@ -121,14 +130,14 @@ export const AskKeyPointPanel: React.FC<AskKeyPointPanelProps> = ({
                 submitQuestion(question);
               }
             }}
-            placeholder="Ask for a key point from this PDF..."
+            placeholder="Ask anything to understand this book..."
             className="flex-1 resize-none rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 focus:border-amber-700 focus:outline-none dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
           />
           <button
             type="button"
             disabled={loading || !question.trim()}
             onClick={() => submitQuestion(question)}
-            aria-label="Ask key point"
+            aria-label="Ask reading assistant"
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-stone-900 text-white hover:bg-stone-800 disabled:opacity-40 dark:bg-amber-700 dark:hover:bg-amber-600 transition-colors"
           >
             <Send className="h-4 w-4" />
@@ -154,15 +163,15 @@ export const AskKeyPointPanel: React.FC<AskKeyPointPanelProps> = ({
         )}
 
         {history.length === 0 && !loading ? (
-          <div className="py-6 space-y-4">
+          <div className="py-4 space-y-4">
             <div className="text-center px-2">
               <Compass className="mx-auto h-7 w-7 text-stone-400 dark:text-stone-500" />
               <p className="mt-2.5 text-sm font-medium text-stone-700 dark:text-stone-300">
-                Ask for a grounded key point
+                Reading Assistant
               </p>
               <p className="mt-1 text-xs leading-relaxed text-stone-500 dark:text-stone-400">
-                Query any concept, claim, or highlighted passage. Answers cite exact pages in your
-                document.
+                Ask about any concept, passage, or page. Responses adapt to your chosen AI style and
+                cite exact pages.
               </p>
             </div>
             <div className="space-y-1.5">

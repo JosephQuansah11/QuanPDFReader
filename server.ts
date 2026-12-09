@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import http from 'http';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
@@ -85,11 +86,12 @@ async function startServer() {
 
   app.post('/api/ai/summarize', async (req, res) => {
     try {
-      const { title, pages, scope, currentPages } = req.body as {
+      const { title, pages, scope, currentPages, promptInstruction } = req.body as {
         title?: string;
         pages?: PageTextPayload[];
         scope?: 'document' | 'spread';
         currentPages?: number[];
+        promptInstruction?: string;
       };
 
       if (!Array.isArray(pages) || pages.length === 0) {
@@ -110,6 +112,10 @@ async function startServer() {
         return;
       }
 
+      const styleDirective = promptInstruction?.trim()
+        ? `\nReader Prompt Preference: ${promptInstruction.trim()}`
+        : '';
+
       const ai = getGeminiClient();
       const response = await ai.models.generateContent({
         model: 'gemini-4-hydrogen',
@@ -119,7 +125,8 @@ async function startServer() {
         config: {
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           systemInstruction:
-            'You are an editorial research analyst. Produce a crisp, factual, structured summary grounded strictly in the provided PDF text. Cite exact page numbers for every key point and page digest. Never invent facts not in the text.',
+            'You are an editorial research analyst and study coach. Produce a crisp, factual summary AND a practical study guide grounded strictly in the provided PDF text. Cite exact page numbers for every key point, concept, and page digest. Never invent facts not in the text.' +
+            styleDirective,
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -157,8 +164,50 @@ async function startServer() {
                   required: ['page', 'summary'],
                 },
               },
+              studyGuide: {
+                type: Type.OBJECT,
+                description: 'Actionable study guide helping the reader master this material.',
+                properties: {
+                  learningObjectives: {
+                    type: Type.ARRAY,
+                    description: '3 to 4 concrete things the reader should understand after studying.',
+                    items: { type: Type.STRING },
+                  },
+                  keyConcepts: {
+                    type: Type.ARRAY,
+                    description: '4 to 6 important terms or ideas defined clearly.',
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        term: { type: Type.STRING },
+                        definition: { type: Type.STRING },
+                        page: { type: Type.INTEGER },
+                      },
+                      required: ['term', 'definition', 'page'],
+                    },
+                  },
+                  studyRoadmap: {
+                    type: Type.ARRAY,
+                    description: '3 to 4 sequential study steps across the document.',
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        stepTitle: { type: Type.STRING },
+                        focus: { type: Type.STRING },
+                        pages: { type: Type.STRING, description: 'e.g. "Pages 1-2"' },
+                      },
+                      required: ['stepTitle', 'focus', 'pages'],
+                    },
+                  },
+                  memoryTip: {
+                    type: Type.STRING,
+                    description: 'One memorable mental model or recall tip linking the ideas together.',
+                  },
+                },
+                required: ['learningObjectives', 'keyConcepts', 'studyRoadmap', 'memoryTip'],
+              },
             },
-            required: ['headline', 'executiveSummary', 'keyPoints', 'pageDigests'],
+            required: ['headline', 'executiveSummary', 'keyPoints', 'pageDigests', 'studyGuide'],
           },
         },
       });
@@ -174,12 +223,13 @@ async function startServer() {
 
   app.post('/api/ai/ask', async (req, res) => {
     try {
-      const { title, question, selectedText, activePage, pages } = req.body as {
+      const { title, question, selectedText, activePage, pages, promptInstruction } = req.body as {
         title?: string;
         question?: string;
         selectedText?: string;
         activePage?: number;
         pages?: PageTextPayload[];
+        promptInstruction?: string;
       };
 
       if (!question || !question.trim()) {
@@ -209,6 +259,10 @@ async function startServer() {
         .filter(Boolean)
         .join('\n');
 
+      const styleDirective = promptInstruction?.trim()
+        ? `\nReader Prompt Preference: ${promptInstruction.trim()}`
+        : '';
+
       const ai = getGeminiClient();
       const response = await ai.models.generateContent({
         model: 'gemini-4-hydrogen',
@@ -216,7 +270,8 @@ async function startServer() {
         config: {
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           systemInstruction:
-            'You extract exact key points and grounded answers strictly from the provided PDF context. Always cite exact page numbers and brief verbatim or tightly grounded excerpts. If the document does not contain the requested information, set foundInContext to false and explain clearly what is missing without inventing information.',
+            'You help the reader perfectly understand the document they are reading. Extract exact key points and grounded answers strictly from the provided PDF context. Always cite exact page numbers and brief verbatim or tightly grounded excerpts. If the document does not contain the requested information, set foundInContext to false and explain clearly what is missing without inventing information.' +
+            styleDirective,
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -227,7 +282,7 @@ async function startServer() {
               },
               explanation: {
                 type: Type.STRING,
-                description: 'Supporting context and reasoning drawn directly from the document.',
+                description: 'Clear, helpful explanation drawn directly from the document according to the reader prompt preference.',
               },
               foundInContext: {
                 type: Type.BOOLEAN,
@@ -262,10 +317,11 @@ async function startServer() {
 
   app.post('/api/ai/check-understanding', async (req, res) => {
     try {
-      const { title, pages, focusPages } = req.body as {
+      const { title, pages, focusPages, promptInstruction } = req.body as {
         title?: string;
         pages?: PageTextPayload[];
         focusPages?: number[];
+        promptInstruction?: string;
       };
 
       if (!Array.isArray(pages) || pages.length === 0) {
@@ -284,6 +340,10 @@ async function startServer() {
         return;
       }
 
+      const styleDirective = promptInstruction?.trim()
+        ? `\nReader Prompt Preference: ${promptInstruction.trim()}`
+        : '';
+
       const ai = getGeminiClient();
       const response = await ai.models.generateContent({
         model: 'gemini-4-hydrogen',
@@ -291,7 +351,8 @@ async function startServer() {
         config: {
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           systemInstruction:
-            'You are a thoughtful tutor testing a reader understanding of the book. Generate 3 concise, clear comprehension check questions grounded strictly in the provided pages. Each question should encourage the reader to either highlight the answer passage in the book or jot down an explanation in their own words.',
+            'You are a thoughtful tutor testing a reader understanding of the book. Generate 3 concise, clear comprehension check questions grounded strictly in the provided pages. Each question should encourage the reader to either highlight the answer passage in the book or jot down an explanation in their own words.' +
+            styleDirective,
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -334,12 +395,13 @@ async function startServer() {
 
   app.post('/api/ai/evaluate-understanding', async (req, res) => {
     try {
-      const { title, question, userJotDown, highlightedAnswerText, pages } = req.body as {
+      const { title, question, userJotDown, highlightedAnswerText, pages, promptInstruction } = req.body as {
         title?: string;
         question?: string;
         userJotDown?: string;
         highlightedAnswerText?: string;
         pages?: PageTextPayload[];
+        promptInstruction?: string;
       };
 
       if (!question || (!userJotDown?.trim() && !highlightedAnswerText?.trim())) {
@@ -352,6 +414,10 @@ async function startServer() {
         res.status(400).json({ error: 'Book context is missing.' });
         return;
       }
+
+      const styleDirective = promptInstruction?.trim()
+        ? `\nReader Prompt Preference: ${promptInstruction.trim()}`
+        : '';
 
       const contextText = buildContextWindow(pages);
       const ai = getGeminiClient();
@@ -371,7 +437,8 @@ async function startServer() {
         config: {
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           systemInstruction:
-            'Evaluate the reader understanding against the book text. Be encouraging, specific, and concise. Tell them what they understood well, any key nuance they missed, and cite the exact page number to review.',
+            'Evaluate the reader understanding against the book text. Be encouraging, specific, and concise. Tell them what they understood well, any key nuance they missed, and cite the exact page number to review.' +
+            styleDirective,
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -407,10 +474,63 @@ async function startServer() {
     }
   });
 
+  const httpServer = http.createServer(app);
+
   if (!isProduction) {
+    const hmrDisabled = process.env.DISABLE_HMR === 'true';
+
+    if (hmrDisabled) {
+      // Vite 8 still injects /@vite/client when hmr: false; serve a WebSocket-free
+      // shim so styles and modules load cleanly without failed WebSocket connections.
+      app.get('/@vite/client', (_req, res) => {
+        res.type('application/javascript').send(`
+const sheetsMap = new Map();
+export function updateStyle(id, content) {
+  let style = sheetsMap.get(id);
+  if (!style) {
+    style = document.createElement('style');
+    style.setAttribute('type', 'text/css');
+    style.setAttribute('data-vite-dev-id', id);
+    style.textContent = content;
+    document.head.appendChild(style);
+    sheetsMap.set(id, style);
+  } else if (style.textContent !== content) {
+    style.textContent = content;
+  }
+}
+export function removeStyle(id) {
+  const style = sheetsMap.get(id);
+  if (style && style.parentNode) {
+    style.parentNode.removeChild(style);
+    sheetsMap.delete(id);
+  }
+}
+export function createHotContext() {
+  return {
+    data: {},
+    accept() {},
+    acceptExports() {},
+    dispose() {},
+    prune() {},
+    invalidate() {},
+    on() {},
+    off() {},
+    send() {},
+  };
+}
+export function injectQuery(url) { return url; }
+export class ErrorOverlay extends HTMLElement {}
+`);
+      });
+    }
+
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: hmrDisabled ? false : { server: httpServer },
+        ws: hmrDisabled ? false : { server: httpServer },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -427,7 +547,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`FolioPress server listening on http://0.0.0.0:${PORT}`);
   });
 }

@@ -40,6 +40,37 @@ export interface PageTextData {
   height: number;
 }
 
+export type PromptStylePreset = 'plain' | 'coach' | 'analytical' | 'custom';
+
+export interface PromptConfig {
+  style: PromptStylePreset;
+  customInstruction: string;
+}
+
+export const PROMPT_PRESETS: Record<
+  Exclude<PromptStylePreset, 'custom'>,
+  { label: string; description: string; instruction: string }
+> = {
+  plain: {
+    label: 'Plain & Simple',
+    description: 'Clear everyday language and simple analogies with zero jargon.',
+    instruction:
+      'Explain concepts in clear, everyday plain English using concrete analogies. Avoid unnecessary jargon and make every idea effortless to grasp.',
+  },
+  coach: {
+    label: 'Study Coach',
+    description: 'Step-by-step breakdown focused on mastery and exam recall.',
+    instruction:
+      'Act as a supportive study coach. Break ideas down step-by-step, highlight why each concept matters, and emphasize memorable mental models.',
+  },
+  analytical: {
+    label: 'Deep Analytical',
+    description: 'Thorough structure, evidence, and logical implications.',
+    instruction:
+      'Provide a rigorous analytical breakdown focusing on underlying arguments, supporting evidence, nuances, and logical connections.',
+  },
+};
+
 export interface AISummaryKeyPoint {
   point: string;
   page: number;
@@ -51,11 +82,29 @@ export interface AISummaryPageDigest {
   summary: string;
 }
 
+export interface StudyGuideConcept {
+  term: string;
+  definition: string;
+  page: number;
+}
+
+export interface StudyGuideStep {
+  stepTitle: string;
+  focus: string;
+  pages: string;
+}
+
 export interface AISummaryResult {
   headline: string;
   executiveSummary: string;
   keyPoints: AISummaryKeyPoint[];
   pageDigests: AISummaryPageDigest[];
+  studyGuide?: {
+    learningObjectives: string[];
+    keyConcepts: StudyGuideConcept[];
+    studyRoadmap: StudyGuideStep[];
+    memoryTip: string;
+  };
   scope: 'document' | 'spread';
   generatedAt: number;
 }

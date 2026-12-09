@@ -48,6 +48,7 @@ import type {
   PageNote,
   PageTextData,
   PdfHighlight,
+  PromptConfig,
   SavedDocumentRecord,
   StudyQuestion,
 } from './types/reader';
@@ -103,6 +104,27 @@ export default function App() {
   const [activeHighlightId, setActiveHighlightId] = useState<string | null>(null);
   const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
   const [askPrefill, setAskPrefill] = useState<{ text: string; page: number } | null>(null);
+  const [promptConfig, setPromptConfig] = useState<PromptConfig>(() => {
+    if (typeof window === 'undefined') {
+      return { style: 'plain', customInstruction: '' };
+    }
+    try {
+      const saved = localStorage.getItem('foliopress-prompt-config');
+      if (saved) return JSON.parse(saved) as PromptConfig;
+    } catch {
+      // ignore
+    }
+    return { style: 'plain', customInstruction: '' };
+  });
+
+  const handlePromptConfigChange = useCallback((next: PromptConfig) => {
+    setPromptConfig(next);
+    try {
+      localStorage.setItem('foliopress-prompt-config', JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  }, []);
 
   // Modals & Drag-Drop
   const [isDraggingFile, setIsDraggingFile] = useState(false);
@@ -628,6 +650,7 @@ export default function App() {
           questions={studyQuestions}
           scratchpad={studyScratchpad}
           capturingQuestionId={capturingQuestionId}
+          promptConfig={promptConfig}
           isOnline={isOnline}
           onQuestionsChange={handleStudyQuestionsChange}
           onScratchpadChange={handleStudyScratchpadChange}
@@ -650,7 +673,9 @@ export default function App() {
           activePage={currentPage}
           prefillContext={askPrefill}
           history={askHistory}
+          promptConfig={promptConfig}
           isOnline={isOnline}
+          onPromptConfigChange={handlePromptConfigChange}
           onClearPrefill={() => setAskPrefill(null)}
           onAskSuccess={handleAskSuccess}
           onJumpToPage={jumpToPage}
@@ -663,7 +688,9 @@ export default function App() {
         pageTexts={pageTexts}
         currentSpreadPages={currentSpreadPages}
         summary={summary}
+        promptConfig={promptConfig}
         isOnline={isOnline}
+        onPromptConfigChange={handlePromptConfigChange}
         onSummaryGenerated={handleSummaryGenerated}
         onJumpToPage={jumpToPage}
       />
@@ -1051,7 +1078,7 @@ export default function App() {
                 }`}
               >
                 <BookOpen className="h-3.5 w-3.5" />
-                Summary
+                Guide
               </button>
             </div>
 
@@ -1127,7 +1154,7 @@ export default function App() {
           }`}
         >
           <BookOpen className="h-4 w-4 mb-0.5" />
-          <span>Summary</span>
+          <span>Guide</span>
         </button>
       </nav>
 
@@ -1143,8 +1170,8 @@ export default function App() {
                   : mobileSheetTab === 'study'
                     ? 'Study Check & Notes'
                     : mobileSheetTab === 'ask'
-                      ? 'Ask for a Key Point'
-                      : 'AI Book Summary'}
+                      ? 'Ask Reading Assistant'
+                      : 'Summary & Study Guide'}
               </h3>
               <button
                 type="button"
