@@ -6,11 +6,13 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const currentDir =
+  typeof __dirname !== 'undefined'
+    ? __dirname
+    : path.dirname(fileURLToPath(import.meta.url));
 
-const PORT = Number(process.env.PORT) || 3000;
-const isProduction = process.env.NODE_ENV === 'production';
+const DEFAULT_PORT = Number(process.env.PORT) || 3000;
+const defaultIsProduction = process.env.NODE_ENV === 'production';
 
 interface PageTextPayload {
   pageNumber: number;
@@ -76,7 +78,21 @@ function formatGeminiError(err: unknown): { status: number; message: string } {
   };
 }
 
-async function startServer() {
+export interface ServerOptions {
+  port?: number;
+  host?: string;
+  production?: boolean;
+  distPath?: string;
+}
+
+export async function startServer(options: ServerOptions = {}): Promise<{
+  app: express.Express;
+  httpServer: http.Server;
+  port: number;
+}> {
+  const port = options.port ?? DEFAULT_PORT;
+  const host = options.host ?? '0.0.0.0';
+  const isProduction = options.production ?? defaultIsProduction;
   const app = express();
   app.use(express.json({ limit: '15mb' }));
 
@@ -535,7 +551,7 @@ export class ErrorOverlay extends HTMLElement {}
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.resolve(__dirname, 'dist');
+    const distPath = options.distPath ?? path.resolve(currentDir, 'dist');
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {
       const indexFile = path.join(distPath, 'index.html');
@@ -547,9 +563,18 @@ export class ErrorOverlay extends HTMLElement {}
     });
   }
 
-  httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`FolioPress server listening on http://0.0.0.0:${PORT}`);
+  const boundPort = await new Promise<number>((resolve) => {
+    httpServer.listen(port, host, () => {
+      const addr = httpServer.address();
+      const actualPort = typeof addr === 'object' && addr ? addr.port : port;
+      console.log(`FolioPress server listening on http://${host}:${actualPort}`);
+      resolve(actualPort);
+    });
   });
+
+  return { app, httpServer, port: boundPort };
 }
 
-startServer();
+if (process.env.FOLIOPRESS_EMBEDDED !== 'true') {
+  startServer();
+}

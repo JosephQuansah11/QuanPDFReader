@@ -1,0 +1,70 @@
+{
+  "name": "foliopress-desktop",
+  "version": "1.0.0",
+  "description": "Standalone desktop application wrapper for FolioPress Interactive PDF Reader",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "prepare:app": "node prepare.mjs",
+    "start": "npm run prepare:app && electron .",
+    "build:exe": "npm run prepare:app && electron-builder --win",
+    "build:mac": "npm run prepare:app && electron-builder --mac",
+    "build:linux": "npm run prepare:app && electron-builder --linux"
+  },
+  "build": {
+    "appId": "com.foliopress.reader",
+    "productName": "FolioPress",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "app/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        },
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.education",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["universal"]
+        },
+        {
+          "target": "zip",
+          "arch": ["universal"]
+        }
+      ]
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Office",
+      "target": ["AppImage"]
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.0"
+  }
+}
